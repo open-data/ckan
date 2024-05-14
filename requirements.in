@@ -29,8 +29,6 @@ python-magic==0.4.27
 pysolr==3.9.0
 python-dateutil==2.8.2
 pytz
-# PyUtilib==6.0.0
-# (canada fork only): py3.12 support
 pyyaml==6.0.1
 requests==2.32.3
 rq==1.11.0
