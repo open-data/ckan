@@ -2044,7 +2044,10 @@ def _create_triggers(connection: Any, resource_id: str,
                 resource_id,  # type: ignore
                 REGCLASS
             ),
-            sa.column("tgname").like("t___")
+            sa.or_(
+                sa.column("tgname").like("t___"),
+                sa.column("tgname").like("d___")
+            )
         )
     )
     # (canada fork only): delete triggers
