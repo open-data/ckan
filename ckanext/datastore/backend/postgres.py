@@ -2035,21 +2035,6 @@ def _create_triggers(connection: Any, resource_id: str,
     triggers run on each row, so we're not reading "when"
     or "for_each" parameters from triggers list.
     '''
-    existing = connection.execute(
-        sa.select(
-            sa.column("tgname"),
-            sa.column("tgtype")
-        ).select_from(sa.table("pg_trigger")).where(
-            sa.column("tgrelid") == sa.cast(
-                resource_id,  # type: ignore
-                REGCLASS
-            ),
-            sa.or_(
-                sa.column("tgname").like("t___"),
-                sa.column("tgname").like("d___")
-            )
-        )
-    )
     # (canada fork only): delete triggers
     # TODO: upstream contrib!!
     #
@@ -2058,11 +2043,26 @@ def _create_triggers(connection: Any, resource_id: str,
     # BEFORE(tgtype=2) + INSERT(tgtype=4) + UPDATE(tgtype=16) + ROW(tgtype=1) = 23
     #
     tgtype = 11 if trigger_type == 'delete' else 23
+    existing = connection.execute(
+        sa.select(
+            sa.column("tgname")
+        ).select_from(sa.table("pg_trigger")).where(
+            sa.column("tgrelid") == sa.cast(
+                resource_id,  # type: ignore
+                REGCLASS
+            ),
+            sa.or_(
+                sa.column("tgname").like("t___"),
+                sa.column("tgname").like("d___")
+            ),
+            sa.column("tgtype") == tgtype
+        )
+    )
     sql_list = (
         [u'DROP TRIGGER {name} ON {table}'.format(
             name=identifier(r[0]),
             table=identifier(resource_id))
-         for r in existing if r[1] == tgtype] +
+         for r in existing] +
         [u'''CREATE TRIGGER {name}
         BEFORE {trigger_type} ON {table}
         FOR EACH ROW EXECUTE PROCEDURE {function}()'''.format(
