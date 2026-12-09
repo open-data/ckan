@@ -81,6 +81,15 @@ def datastore_create(context: Context, data_dict: dict[str, Any]):
         {"function": "trigger_clean_reference"},
         {"function": "trigger_check_codes"}]
     :type triggers: list of dictionaries
+    # (canada fork only): delete triggers
+    # TODO: upstream contrib!!
+    :param delete_triggers: trigger functions to apply to this table on delete.
+        functions may be created with
+        :meth:`~ckanext.datastore.logic.action.datastore_function_create`.
+        eg: [
+        {"function": "trigger_clean_reference"},
+        {"function": "trigger_check_codes"}]
+    :type delete_triggers: list of dictionaries
     :param calculate_record_count: updates the stored count of records, used to
         optimize datastore_search in combination with the
         `total_estimation_threshold` parameter. If doing a series of requests

@@ -16,9 +16,11 @@ from ckan.types import Context, ErrorDict
 import copy
 import logging
 import sys
+# (canada fork only): delete triggers
+# TODO: upstream contrib!!
 from typing import (
     Any, Callable, Container, Dict, Iterable, Optional, Set, Union,
-    cast)
+    cast, Literal)
 import sqlalchemy as sa
 import os
 import pprint
@@ -2068,8 +2070,11 @@ def delete_data(context: Context, data_dict: dict[str, Any]):
         raise ValidationError({'filters': [_programming_error_summary(pe)]})
 
 
+# (canada fork only): delete triggers
+# TODO: upstream contrib!!
 def _create_triggers(connection: Any, resource_id: str,
-                     triggers: Iterable[dict[str, Any]]):
+                     triggers: Iterable[dict[str, Any]],
+                     trigger_type: Optional[Literal['delete']] = None):
     u'''
     Delete existing triggers on table then create triggers
 
@@ -2077,6 +2082,14 @@ def _create_triggers(connection: Any, resource_id: str,
     triggers run on each row, so we're not reading "when"
     or "for_each" parameters from triggers list.
     '''
+    # (canada fork only): delete triggers
+    # TODO: upstream contrib!!
+    #
+    # NOTE: determine the tgtype
+    # BEFORE(tgtype=2) + DELETE(tgtype=8) + ROW(tgtype=1) = 11
+    # BEFORE(tgtype=2) + INSERT(tgtype=4) + UPDATE(tgtype=16) + ROW(tgtype=1) = 23
+    #
+    tgtype = 11 if trigger_type == 'delete' else 23
     existing = connection.execute(
         sa.select(
             sa.column("tgname")
@@ -2085,7 +2098,11 @@ def _create_triggers(connection: Any, resource_id: str,
                 resource_id,  # type: ignore
                 REGCLASS
             ),
-            sa.column("tgname").like("t___")
+            sa.or_(
+                sa.column("tgname").like("t___"),
+                sa.column("tgname").like("d___")
+            ),
+            sa.column("tgtype") == tgtype
         )
     )
     sql_list = (
@@ -2094,10 +2111,15 @@ def _create_triggers(connection: Any, resource_id: str,
             table=identifier(resource_id))
          for r in existing] +
         [u'''CREATE TRIGGER {name}
-        BEFORE INSERT OR UPDATE ON {table}
+        BEFORE {trigger_type} ON {table}
         FOR EACH ROW EXECUTE PROCEDURE {function}()'''.format(
             # 1000 triggers per table should be plenty
-            name=identifier(u't%03d' % i),
+            # (canada fork only): delete triggers
+            # TODO: upstream contrib!!
+            name=identifier('%s%03d' % ('d' if trigger_type == 'delete'
+                                        else 't', i)),
+            trigger_type=('DELETE' if trigger_type == 'delete'
+                          else 'INSERT OR UPDATE'),
             table=identifier(resource_id),
             function=identifier(t['function']))
          for i, t in enumerate(triggers)])
@@ -2603,6 +2625,14 @@ class DatastorePostgresqlBackend(DatastoreBackend):
                     context['connection'],
                     data_dict['resource_id'],
                     data_dict['triggers'])
+            # (canada fork only): delete triggers
+            # TODO: upstream contrib!!
+            if 'delete_triggers' in data_dict:
+                _create_triggers(
+                    context['connection'],
+                    data_dict['resource_id'],
+                    data_dict['delete_triggers'],
+                    trigger_type='delete')
             insert_data(context, data_dict)
             create_indexes(context, data_dict)
             create_alias(context, data_dict)

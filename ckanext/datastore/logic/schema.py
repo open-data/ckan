@@ -142,6 +142,19 @@ def datastore_create_schema() -> Schema:
         },
         # (canada fork only): https://github.com/ckan/ckan/pull/8684
         'include_records': [default(False), boolean_validator],
+        # (canada fork only): delete triggers
+        # TODO: upstream contrib!!
+        'delete_triggers': {
+            'when': [
+                default('before delete'),
+                unicode_only,
+                one_of(['before delete'])],
+            'for_each': [
+                default('row'),
+                unicode_only,
+                one_of(['row'])],
+            'function': [not_empty, unicode_only],
+        },
         'calculate_record_count': [ignore_missing, default(False),
                                    boolean_validator],
         '__junk': [empty],
