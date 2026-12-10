@@ -140,6 +140,19 @@ def datastore_create_schema() -> Schema:
                 one_of([u'row'])],
             'function': [not_empty, unicode_only],
         },
+        # (canada fork only): delete triggers
+        # TODO: upstream contrib!!
+        'delete_triggers': {
+            'when': [
+                default('before delete'),
+                unicode_only,
+                one_of(['before delete'])],
+            'for_each': [
+                default('row'),
+                unicode_only,
+                one_of(['row'])],
+            'function': [not_empty, unicode_only],
+        },
         'calculate_record_count': [ignore_missing, default(False),
                                    boolean_validator],
         '__junk': [empty],
@@ -250,4 +263,24 @@ def datastore_function_delete_schema() -> Schema:
 def datastore_analyze_schema() -> Schema:
     return {
         'resource_id': [unicode_safe, resource_id_exists],
+    }
+
+
+def datastore_sequence_create_schema() -> Schema:
+    return {
+        'name': [unicode_only, not_empty],
+        'if_not_exists': [default(False), boolean_validator],
+    }
+
+
+def datastore_sequence_delete_schema() -> Schema:
+    return {
+        'name': [unicode_only, not_empty],
+        'if_exists': [default(False), boolean_validator],
+    }
+
+
+def datastore_sequence_next_schema() -> Schema:
+    return {
+        'name': [unicode_only, not_empty],
     }

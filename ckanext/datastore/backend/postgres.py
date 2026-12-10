@@ -11,13 +11,16 @@ from typing_extensions import TypeAlias
 
 from sqlalchemy.engine.base import Engine
 from sqlalchemy.dialects.postgresql import REGCLASS
+from sqlalchemy.schema import CreateSequence, DropSequence
 from ckan.types import Context, ErrorDict
 import copy
 import logging
 import sys
+# (canada fork only): delete triggers
+# TODO: upstream contrib!!
 from typing import (
     Any, Callable, Container, Dict, Iterable, Optional, Set, Union,
-    cast)
+    cast, Literal)
 import sqlalchemy as sa
 import os
 import pprint
@@ -1522,8 +1525,30 @@ def upsert_data(context: Context, data_dict: dict[str, Any]):
         )
 
         try:
-            context['connection'].execute(sa.text(sql_string), rows)
+            if len(rows) > 1:
+                itrans = context['connection'].begin_nested()
+                try:
+                    context['connection'].execute(sa.text(sql_string), rows)
+                except:
+                    itrans.rollback()
+                    raise
+                itrans.commit()
+            else:
+                context['connection'].execute(sa.text(sql_string), rows)
+
         except (DatabaseError, DataError) as err:
+            if len(rows) > 1:
+                # determine failing row number for records_row
+                etrans = context['connection'].begin_nested()
+                try:
+                    for num, row in enumerate(rows):
+                        try:
+                            context['connection'].execute(sa.text(sql_string), [row])
+                        except (DatabaseError, DataError) as _err:
+                            break
+                finally:
+                    etrans.rollback()
+
             # (canada fork only): parse constraint sql errors
             # TODO: upstream contrib!!
             errmsg = _programming_error_summary(err)
@@ -1672,6 +1697,16 @@ def upsert_data(context: Context, data_dict: dict[str, Any]):
                     SET ({columns}, "_full_text") = ({values}, NULL)
                     WHERE ({primary_key}) = ({primary_value})
                 """.format(**format_params)
+
+                # (canada fork only): allow importing _id values
+                # TODO: upstream contrib?
+                if ('recombinant_import' in context.get(
+                    'datastore_app_context_flags', []) and '_id' in record
+                ):
+                    p = f"val_{next(idx_gen)}"
+                    unique_values[p] = record['_id']
+                    format_params['values'] = f':{p},' + format_params['values']
+                    format_params['columns'] = '_id,' + format_params['columns']
 
                 insert_string = """
                     INSERT INTO {res_id} ({columns})
@@ -1988,8 +2023,11 @@ def delete_data(context: Context, data_dict: dict[str, Any]):
         raise ValidationError({'filters': [_programming_error_summary(pe)]})
 
 
+# (canada fork only): delete triggers
+# TODO: upstream contrib!!
 def _create_triggers(connection: Any, resource_id: str,
-                     triggers: Iterable[dict[str, Any]]):
+                     triggers: Iterable[dict[str, Any]],
+                     trigger_type: Optional[Literal['delete']] = None):
     u'''
     Delete existing triggers on table then create triggers
 
@@ -1997,6 +2035,14 @@ def _create_triggers(connection: Any, resource_id: str,
     triggers run on each row, so we're not reading "when"
     or "for_each" parameters from triggers list.
     '''
+    # (canada fork only): delete triggers
+    # TODO: upstream contrib!!
+    #
+    # NOTE: determine the tgtype
+    # BEFORE(tgtype=2) + DELETE(tgtype=8) + ROW(tgtype=1) = 11
+    # BEFORE(tgtype=2) + INSERT(tgtype=4) + UPDATE(tgtype=16) + ROW(tgtype=1) = 23
+    #
+    tgtype = 11 if trigger_type == 'delete' else 23
     existing = connection.execute(
         sa.select(
             sa.column("tgname")
@@ -2005,7 +2051,11 @@ def _create_triggers(connection: Any, resource_id: str,
                 resource_id,  # type: ignore
                 REGCLASS
             ),
-            sa.column("tgname").like("t___")
+            sa.or_(
+                sa.column("tgname").like("t___"),
+                sa.column("tgname").like("d___")
+            ),
+            sa.column("tgtype") == tgtype
         )
     )
     sql_list = (
@@ -2014,10 +2064,15 @@ def _create_triggers(connection: Any, resource_id: str,
             table=identifier(resource_id))
          for r in existing] +
         [u'''CREATE TRIGGER {name}
-        BEFORE INSERT OR UPDATE ON {table}
+        BEFORE {trigger_type} ON {table}
         FOR EACH ROW EXECUTE PROCEDURE {function}()'''.format(
             # 1000 triggers per table should be plenty
-            name=identifier(u't%03d' % i),
+            # (canada fork only): delete triggers
+            # TODO: upstream contrib!!
+            name=identifier('%s%03d' % ('d' if trigger_type == 'delete'
+                                        else 't', i)),
+            trigger_type=('DELETE' if trigger_type == 'delete'
+                          else 'INSERT OR UPDATE'),
             table=identifier(resource_id),
             function=identifier(t['function']))
          for i, t in enumerate(triggers)])
@@ -2523,6 +2578,14 @@ class DatastorePostgresqlBackend(DatastoreBackend):
                     context['connection'],
                     data_dict['resource_id'],
                     data_dict['triggers'])
+            # (canada fork only): delete triggers
+            # TODO: upstream contrib!!
+            if 'delete_triggers' in data_dict:
+                _create_triggers(
+                    context['connection'],
+                    data_dict['resource_id'],
+                    data_dict['delete_triggers'],
+                    trigger_type='delete')
             insert_data(context, data_dict)
             create_indexes(context, data_dict)
             create_alias(context, data_dict)
@@ -2798,6 +2861,16 @@ class DatastorePostgresqlBackend(DatastoreBackend):
             except DatabaseError as err:
                 raise DatastoreException(err)
 
+    def create_sequence(self, *args: Any, **kwargs: Any) -> None:
+        return create_sequence(*args, **kwargs)
+
+    def drop_sequence(self, *args: Any, **kwargs: Any) -> None:
+        return drop_sequence(*args, **kwargs)
+
+    def sequence_nextval(self, *args: Any, **kwargs: Any) -> int:
+        return sequence_nextval(*args, **kwargs)
+
+
 
 def create_function(name: str, arguments: Iterable[dict[str, Any]],
                     rettype: Any, definition: str, or_replace: bool):
@@ -2845,6 +2918,40 @@ def drop_function(name: str, if_exists: bool):
         _write_engine_execute(sql)
     except ProgrammingError as pe:
         raise ValidationError({u'name': [_programming_error_summary(pe)]})
+
+
+def create_sequence(name: str, if_not_exists: bool) -> None:
+    # sqlalchemy 1.4 CreateSequence doesn't implement if_not_exists
+    sql = '''
+        CREATE SEQUENCE {if_not_exists} {name};
+    '''.format(
+        if_not_exists='IF NOT EXISTS' if if_not_exists else '',
+        name=identifier(name),
+    )
+    try:
+        _write_engine_execute(sql)
+    except ProgrammingError as pe:
+        raise ValidationError({'name': [_programming_error_summary(pe)]})
+
+
+def drop_sequence(name: str, if_exists: bool) -> None:
+    try:
+        with get_write_engine().begin() as conn:
+            seq = sa.Sequence(name)
+            conn.execute(DropSequence(seq, if_exists=if_exists))
+    except ProgrammingError as pe:
+        raise ValidationError({'name': [_programming_error_summary(pe)]})
+
+
+def sequence_nextval(name: str) -> int:
+    try:
+        with get_write_engine().begin() as conn:
+            seq = sa.Sequence(name)
+            num = conn.execute(sa.select(seq.next_value())).scalar()
+            assert isinstance(num, int)
+            return num
+    except ProgrammingError as pe:
+        raise ValidationError({'name': [_programming_error_summary(pe)]})
 
 
 def _write_engine_execute(sql: str):
