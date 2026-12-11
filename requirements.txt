@@ -53,7 +53,8 @@ flask-multistatic==1.0
     # via -r requirements.in
 flask-wtf==1.0.1
     # via -r requirements.in
-greenlet==2.0.2
+# greenlet==2.0.2
+greenlet==3.1.1  # (canada fork only): py3.12 support
     # via
     #   -r requirements.in
     #   sqlalchemy
@@ -74,7 +75,8 @@ jinja2==3.1.6
     #   -r requirements.in
     #   flask
     #   flask-babel
-lxml==4.9.1
+# lxml==4.9.1
+lxml==5.4.0  # (canada fork only): py3.12 support
     # via feedgen
 mako==1.2.2
     # via alembic
@@ -118,7 +120,8 @@ pytz==2021.3
     #   flask-babel
 pytz-deprecation-shim==0.1.0.post0
     # via tzlocal
-pyutilib==6.0.0
+# pyutilib==6.0.0
+# (canada fork only): py3.12 support
     # via -r requirements.in
 pyyaml==6.0.1
     # via -r requirements.in
