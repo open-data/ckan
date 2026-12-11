@@ -1,0 +1,1 @@
+Backported [ckan/ckan#7976](https://github.com/ckan/ckan/pull/7976) for the custom plugin framework classes instead of using unsupported `pyutilib`

@@ -1,0 +1,1 @@
+Backported [ckan/ckan#8992](https://github.com/ckan/ckan/pull/8992) for using `importlib` instead of deprecated `pkg_resources`

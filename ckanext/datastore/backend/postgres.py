@@ -105,10 +105,10 @@ _UPDATE = 'update'
 # noqa_reason: regex is fine
 # type_ignore_reason: regex is fine
 FK_DETAILS_MATCH__KEYS = re.compile(
-    '(?<=DETAIL:).*(\((.*)\))=')  # noqa: W605 # type: ignore
+    r'(?<=DETAIL:).*(\((.*)\))=')  # noqa: W605 # type: ignore
 FK_DETAILS_MATCH__VALUES = re.compile(
-    '(?<=DETAIL:).*(\((.*)\))')  # noqa: W605 # type: ignore
-FK_DETAILS_MATCH__TABLE = re.compile('(?<=DETAIL:).*"(.*?)"')
+    r'(?<=DETAIL:).*(\((.*)\))')  # noqa: W605 # type: ignore
+FK_DETAILS_MATCH__TABLE = re.compile(r'(?<=DETAIL:).*"(.*?)"')
 
 
 if not os.environ.get('DATASTORE_LOAD'):
