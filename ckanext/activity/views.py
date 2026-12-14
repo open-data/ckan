@@ -827,6 +827,11 @@ def dashboard() -> str:
     before = tk.request.args.get("before")
     after = tk.request.args.get("after")
 
+    # (canada fork only): allowlist dashboard filter type (AppScan)
+    # TODO: upstream contrib
+    if filter_type not in ("", "dataset", "user", "group", "organization"):
+        return tk.abort(400, tk._("Invalid request parameter."))
+
     limit = _get_activity_stream_limit()
 
     extra_vars["followee_list"] = tk.get_action("followee_list")(
