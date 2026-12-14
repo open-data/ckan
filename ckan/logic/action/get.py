@@ -1769,6 +1769,9 @@ def group_autocomplete(
     return _group_or_org_autocomplete(context, data_dict, is_org=False)
 
 
+# (canada fork only): validate q/limit via autocomplete schema (AppScan)
+# TODO: upstream contrib
+@logic.validate(ckan.logic.schema.default_autocomplete_schema)
 def organization_autocomplete(context: Context,
                               data_dict: DataDict) -> ActionResult.OrganizationAutocomplete:
     '''

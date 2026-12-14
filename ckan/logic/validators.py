@@ -165,7 +165,9 @@ def datetime_from_timestamp_validator(value: Any, context: Context) -> Any:
         return None
     try:
         value = datetime.datetime.fromtimestamp(float(value))
-    except (TypeError, ValueError):
+    # (canada fork only): OverflowError on extreme timestamps (AppScan)
+    # TODO: upstream contrib
+    except (TypeError, ValueError, OverflowError):
         raise Invalid(_('Must be a float timestamp'))
     return value
 
