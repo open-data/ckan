@@ -1,0 +1,2 @@
+Add column validation for DataStore.
+Column name can not contain period.
