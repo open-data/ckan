@@ -1,0 +1,1 @@
+Fixed AppScan input handling: catch OverflowError in datetime_from_timestamp_validator, allowlist dashboard activity filter type, validate user list q/limit, and apply default_autocomplete_schema to organization_autocomplete.
