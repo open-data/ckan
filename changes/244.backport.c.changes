@@ -1,0 +1,1 @@
+Backported [ckan/ckan@3528972](https://github.com/ckan/ckan/commit/35289721bd6d97f6bb16aacf7b82dc89e1494080) for using `importlib.util.module_from_spec` instead of unsupported `find_module`

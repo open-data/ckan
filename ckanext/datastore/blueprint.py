@@ -35,7 +35,7 @@ import re
 
 
 # (canada fork only): filename to save stream to
-FILENAME_MATCH = re.compile('^[\w\-\.]+$')
+FILENAME_MATCH = re.compile(r'^[\w\-\.]+$')
 
 int_validator = get_validator(u'int_validator')
 boolean_validator = get_validator(u'boolean_validator')
