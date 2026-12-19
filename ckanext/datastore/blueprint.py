@@ -68,6 +68,13 @@ def exclude_id_from_ds_dump(key, data, errors, context):
         raise StopOnError
 
     resource_id = request.view_args['resource_id']
+    # (canada fork only): open_canada_id support
+    recomb_edit_using__id = False
+    if 'recombinant_published_resource_chromo' in h:
+        chromo = h.recombinant_published_resource_chromo(resource_id)
+        if chromo:
+            recomb_edit_using__id = chromo.get('edit_using__id', False)
+    recomb_edit_using__id = True  # DEV
 
     if value is missing or value is None:
         ds_info = get_action('datastore_info')(context, {'id': resource_id})
@@ -77,8 +84,12 @@ def exclude_id_from_ds_dump(key, data, errors, context):
         # fields accepts string or list of strings
         if isinstance(value, text_type):
             value = value.split(',')
-        if isinstance(value, list) and '_id' in value:
+        # (canada fork only): open_canada_id support
+        if isinstance(value, list) and '_id' in value and not recomb_edit_using__id:
             value.remove('_id')
+        if isinstance(value, list) and '_id' not in value and recomb_edit_using__id:
+            # always include the open_canada_id if edit_using__id
+            value = ['_id'] + value
 
     data[key] = value
 
