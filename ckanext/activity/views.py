@@ -24,6 +24,7 @@ from ckan.views.user import _extra_template_variables
 from ckan.views.dataset import _setup_template_variables
 
 from ckan.types import Context, Response
+from ckan.views import nocache_store
 from .model import Activity
 from .logic.validators import (
     VALIDATORS_PACKAGE_ACTIVITY_TYPES,
@@ -810,6 +811,7 @@ def user_activity(id: str) -> str:
 
 
 @bp.route("/dashboard/", strict_slashes=False)
+@nocache_store
 def dashboard() -> str:
     context = cast(
         Context,
@@ -840,14 +842,19 @@ def dashboard() -> str:
     extra_vars["dashboard_activity_stream_context"] = _get_dashboard_context(
         filter_type, filter_id, q
     )
-    activity_stream = tk.h.dashboard_activity_stream(
-        tk.g.userobj.id,
-        filter_type=filter_type,
-        filter_id=filter_id,
-        limit=limit + 1,
-        before=before,
-        after=after
-    )
+    try:
+        activity_stream = tk.h.dashboard_activity_stream(
+            tk.g.userobj.id,
+            filter_type=filter_type,
+            filter_id=filter_id,
+            limit=limit + 1,
+            before=before,
+            after=after
+        )
+    except tk.ValidationError:
+        # (canada fork only): controlled error for bad before/after (AppScan)
+        # TODO: upstream contrib
+        return tk.abort(400, tk._("Invalid request parameter."))
 
     has_more = len(activity_stream) > limit
     # remove the extra item if exists

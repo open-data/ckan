@@ -937,3 +937,10 @@ def test_url_validator():
     url = {("url",): "ftp://example.com"}
     validators.url_validator(key, url, errors, {})
     assert errors[key] == ['Please provide a valid URL']
+
+
+def test_datetime_from_timestamp_rejects_overflow():
+    with pytest.raises(df.Invalid):
+        validators.datetime_from_timestamp_validator('9' * 400, {})
+    with pytest.raises(df.Invalid):
+        validators.datetime_from_timestamp_validator('1e308', {})

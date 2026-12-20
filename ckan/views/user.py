@@ -109,6 +109,7 @@ def before_request() -> None:
             base.abort(403, _(u'Not authorized to see this page'))
 
 
+@nocache_store
 def index():
     page_number = h.get_page_number(request.args)
     q = request.args.get('q', '')
