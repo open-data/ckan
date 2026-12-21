@@ -109,12 +109,22 @@ def before_request() -> None:
             base.abort(403, _(u'Not authorized to see this page'))
 
 
+@nocache_store
 def index():
     page_number = h.get_page_number(request.args)
     q = request.args.get('q', '')
     order_by = request.args.get('order_by', 'name')
     default_limit: int = config.get('ckan.user_list_limit')
-    limit = int(request.args.get('limit', default_limit))
+    # (canada fork only): validate q/limit before int() (AppScan)
+    # TODO: upstream contrib
+    if not isinstance(q, str) or len(q) > 200 or '\x00' in q:
+        base.abort(400, _(u'Invalid request parameter.'))
+    try:
+        limit = int(request.args.get('limit', default_limit))
+    except (TypeError, ValueError):
+        base.abort(400, _(u'Invalid request parameter.'))
+    if limit < 1 or limit > default_limit:
+        base.abort(400, _(u'Invalid request parameter.'))
     context = cast(Context, {
         u'return_query': True,
         u'user': current_user.name,

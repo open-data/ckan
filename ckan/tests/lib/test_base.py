@@ -428,7 +428,8 @@ def test_cache_control_in_when_cache_is_not_enabled(app):
     response_headers = dict(response.headers)
 
     assert 'Cache-Control' in response_headers
-    assert response_headers['Cache-Control'] == 'private'
+    assert 'no-store' in response_headers['Cache-Control']
+    assert response_headers.get('Pragma') == 'no-cache'
 
 
 @pytest.mark.ckan_config('ckan.cache_enabled', 'true')
@@ -460,7 +461,8 @@ def test_cache_control_when_cache_is_not_set_in_config(app):
     response_headers = dict(response.headers)
 
     assert 'Cache-Control' in response_headers
-    assert response_headers['Cache-Control'] == 'private'
+    assert 'no-store' in response_headers['Cache-Control']
+    assert response_headers.get('Pragma') == 'no-cache'
 
 
 @pytest.mark.ckan_config('ckan.cache_enabled', 'true')
@@ -476,4 +478,23 @@ def test_cache_control_while_logged_in(app):
     response_headers = dict(response.headers)
 
     assert 'Cache-Control' in response_headers
-    assert response_headers['Cache-Control'] == 'private'
+    assert 'no-store' in response_headers['Cache-Control']
+    assert response_headers.get('Pragma') == 'no-cache'
+
+
+@pytest.mark.ckan_config('ckan.cache_enabled', 'true')
+def test_api_version_stays_cacheable_for_anonymous(app):
+    response = app.get('/api/3', status=200)
+    assert 'public' in response.headers['Cache-Control']
+    assert 'no-store' not in response.headers['Cache-Control']
+
+
+@pytest.mark.ckan_config('ckan.cache_enabled', 'true')
+def test_authenticated_api_is_not_stored(app):
+    user = factories.SysadminWithToken()
+    response = app.get(
+        '/api/3/action/status_show',
+        headers={'Authorization': user['token']},
+        status=200)
+    assert 'no-store' in response.headers['Cache-Control']
+    assert response.headers.get('Pragma') == 'no-cache'

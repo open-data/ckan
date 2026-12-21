@@ -964,3 +964,39 @@ class TestGroup:
         assert "deleted the dataset" in response
         assert dataset["id"] in href.select_one("a")["href"].split("/", 2)[-1]
         assert dataset["title"] in href.text.strip()
+
+
+@pytest.mark.ckan_config("ckan.plugins", "activity")
+@pytest.mark.usefixtures("with_plugins", "clean_db")
+class TestDashboardValidation(object):
+    def _headers(self):
+        user = factories.UserWithToken()
+        return {"Authorization": user["token"]}
+
+    def test_dashboard_rejects_overflow_before(self, app):
+        response = app.get(
+            "/dashboard/?before=" + ("9" * 400),
+            headers=self._headers(),
+            status=400)
+        assert "Traceback" not in response.body
+        assert "OverflowError" not in response.body
+
+    def test_dashboard_rejects_overflow_after(self, app):
+        response = app.get(
+            "/dashboard/?after=1e308",
+            headers=self._headers(),
+            status=400)
+        assert "Traceback" not in response.body
+
+    def test_dashboard_rejects_bad_type(self, app):
+        response = app.get(
+            "/dashboard/?type=<script>",
+            headers=self._headers(),
+            status=400)
+        assert "Traceback" not in response.body
+
+    def test_dashboard_valid_pagination(self, app):
+        app.get(
+            "/dashboard/?before=1700000000.5",
+            headers=self._headers(),
+            status=200)

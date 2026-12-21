@@ -1,0 +1,1 @@
+Fixed AppScan cache and input findings: send Cache-Control no-store and Pragma no-cache on sensitive responses (logged-in pages, user list, dashboard, authenticated API); keep anonymous API version cacheable; add regression tests for dashboard/user-list validation.

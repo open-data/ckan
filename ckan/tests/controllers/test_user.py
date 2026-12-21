@@ -590,6 +590,12 @@ class TestUser(object):
         user_response = app.get(user_url, status=200)
         assert "<title>All Users - CKAN</title>" in user_response
 
+    def test_user_list_rejects_bad_limit(self, app):
+        app.get(url_for("user.index") + "?limit=abc", status=400)
+
+    def test_user_list_rejects_long_query(self, app):
+        app.get(url_for("user.index") + "?q=" + ("x" * 201), status=400)
+
     @mock.patch("ckan.lib.mailer.send_reset_link")
     def test_request_reset_by_email(self, send_reset_link, app):
         user = factories.User()

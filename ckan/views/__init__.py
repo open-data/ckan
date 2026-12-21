@@ -68,12 +68,17 @@ def set_cache_control_headers_for_response(response: Response) -> Response:
     allow_store = '__no_cache_store__' not in request.environ
     limit_cache_by_cookie = u'__limit_cache_by_cookie__' in request.environ
 
-    if u'Pragma' in response.headers:
-        del response.headers["Pragma"]
-
-    # (canada fork only): nocache decorator
-    # TODO: upstream contrib??
-    if allow_cache and allow_store:
+    # (canada fork only): sensitive responses must not be stored (AppScan)
+    # TODO: upstream contrib
+    if not allow_cache or not allow_store:
+        if u'Pragma' not in response.headers:
+            response.headers[u'Pragma'] = u'no-cache'
+        response.cache_control.no_cache = True
+        response.cache_control.no_store = True
+        response.cache_control.private = True
+    else:
+        if u'Pragma' in response.headers:
+            del response.headers["Pragma"]
         response.cache_control.public = True
         try:
             cache_expire = config.get(u'ckan.cache_expires')
@@ -81,15 +86,6 @@ def set_cache_control_headers_for_response(response: Response) -> Response:
             response.cache_control.must_revalidate = True
         except ValueError:
             pass
-    # (canada fork only): nocache decorator
-    # TODO: upstream contrib??
-    elif allow_store:
-        # (canada fork only): set NOCACHE for logged in sessions
-        response.cache_control.no_cache = True
-        response.cache_control.private = True
-    else:
-        response.cache_control.no_cache = True
-        response.cache_control.no_store = True
 
     # Invalidate cached pages upon login/logout
     if limit_cache_by_cookie:

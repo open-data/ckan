@@ -445,6 +445,13 @@ def ckan_after_request(response: Response) -> Response:
     # Set CORS headers if necessary
     response = set_cors_headers_for_response(response)
 
+    # (canada fork only): API views skip render(), so mark authenticated
+    # requests no-store before cache headers are applied (AppScan)
+    # TODO: upstream contrib
+    if g.user or request.headers.get('Authorization'):
+        request.environ['__no_cache__'] = True
+        request.environ['__no_cache_store__'] = True
+
     # Set Cache Control headers
     response = set_cache_control_headers_for_response(response)
 
