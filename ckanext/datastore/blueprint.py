@@ -74,7 +74,6 @@ def exclude_id_from_ds_dump(key, data, errors, context):
         chromo = h.recombinant_published_resource_chromo(resource_id)
         if chromo:
             recomb_edit_using__id = chromo.get('edit_using__id', False)
-    recomb_edit_using__id = True  # DEV
 
     if value is missing or value is None:
         ds_info = get_action('datastore_info')(context, {'id': resource_id})
