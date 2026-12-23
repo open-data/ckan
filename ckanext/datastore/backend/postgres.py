@@ -42,6 +42,9 @@ import ckan.plugins as p
 import ckan.plugins.toolkit as toolkit
 from ckan.lib.lazyjson import LazyJSONObject
 
+# (canada fork only): sysadmins are allowed to insert _id values
+from ckan.authz import is_sysadmin
+
 import ckanext.datastore.helpers as datastore_helpers
 import ckanext.datastore.interfaces as interfaces
 
@@ -105,10 +108,10 @@ _UPDATE = 'update'
 # noqa_reason: regex is fine
 # type_ignore_reason: regex is fine
 FK_DETAILS_MATCH__KEYS = re.compile(
-    '(?<=DETAIL:).*(\((.*)\))=')  # noqa: W605 # type: ignore
+    r'(?<=DETAIL:).*(\((.*)\))=')  # noqa: W605 # type: ignore
 FK_DETAILS_MATCH__VALUES = re.compile(
-    '(?<=DETAIL:).*(\((.*)\))')  # noqa: W605 # type: ignore
-FK_DETAILS_MATCH__TABLE = re.compile('(?<=DETAIL:).*"(.*?)"')
+    r'(?<=DETAIL:).*(\((.*)\))')  # noqa: W605 # type: ignore
+FK_DETAILS_MATCH__TABLE = re.compile(r'(?<=DETAIL:).*"(.*?)"')
 
 
 if not os.environ.get('DATASTORE_LOAD'):
@@ -1500,6 +1503,16 @@ def upsert_data(context: Context, data_dict: dict[str, Any]):
     num = -1
 
     if method == _INSERT:
+        # (canada fork only): system & sysadmins are allowed to insert _id values
+        is_inserting__ids = False
+        if (
+          context.get('ignore_auth') or
+          (context.get('user') and is_sysadmin(context['user']))
+        ) and '_id' in records[0]:
+            is_inserting__ids = True
+            sql_columns = f'{identifier("_id")}, {sql_columns}'
+            fields = [{'id': '_id', 'type': 'int'}] + fields
+            field_names = ['_id'] + field_names
         rows = []
         for num, record in enumerate(records):
             _validate_record(record, num, field_names)
@@ -1535,6 +1548,9 @@ def upsert_data(context: Context, data_dict: dict[str, Any]):
                 itrans.commit()
             else:
                 context['connection'].execute(sa.text(sql_string), rows)
+            # (canada fork only): reset _id sequence
+            if is_inserting__ids:
+                _reset_id_sequence(context, data_dict['resource_id'])
 
         except (DatabaseError, DataError) as err:
             if len(rows) > 1:
@@ -2952,6 +2968,37 @@ def sequence_nextval(name: str) -> int:
             return num
     except ProgrammingError as pe:
         raise ValidationError({'name': [_programming_error_summary(pe)]})
+
+
+# (canada fork only): reset the sequence state for INSERTed _id values.
+#                     e.g. if inserted _id=201, next sequence should be
+#                     202 or MAX _id number.
+def _reset_id_sequence(context: Context, resource_id: str):
+    table = identifier(resource_id)
+    sequence = context['connection'].execute(
+        sa.text("""
+            SELECT pg_get_serial_sequence(:table_name, '_id')
+        """),
+        {'table_name': resource_id}
+    ).scalar()
+    if not sequence:
+        return
+    context['connection'].execute(
+        sa.text("""
+            SELECT setval(
+                CAST(:sequence AS regclass),
+                GREATEST(
+                    COALESCE(
+                        (SELECT MAX("_id") FROM {table}),
+                        1
+                    ),
+                    nextval(CAST(:sequence AS regclass))
+                ),
+                true
+            )
+        """.format(table=table)),
+        {'sequence': sequence}
+    )
 
 
 def _write_engine_execute(sql: str):
