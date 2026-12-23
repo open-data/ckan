@@ -42,9 +42,10 @@
       data-resource-url="{{ h.url_for('resource.read', id=package.name, resource_id=resource.id ) }}">
     <thead>
       <tr>
-        <th class="all" data-name="_id">_id</th>
         {# datatable_field_headers block is very very important (canada fork only) #}
         {%- block datatable_field_headers -%}
+          {# (canada fork only): _id col inside of block #}
+          <th class="all" data-name="_id">_id</th>
           {# NOTE: need to set datadictionary for block (canada fork only) #}
           {%- set datadictionary = h.datastore_dictionary(resource.id) -%}
           {% for field in datadictionary -%}

@@ -74,7 +74,16 @@
             id="field-show_fields_1" readonly
             value="_id" checked/>_id</label>
           </td>
-          <td></td>
+          {# (canada fork only): recombinant edit_using__id support #}
+          <td>
+            {% if 'get_recombinant_chromo_by_resource_id' in h %}
+              {% set chromo = h.get_recombinant_chromo_by_resource_id(resource.id) %}
+              {% if chromo and chromo.edit_using__id %}
+                {%- set _id_label = config['ckanext.recombinant._id.label'] -%}
+                {{- _(_id_label) -}}
+              {% endif %}
+            {% endif %}
+          </td>
         </tr>
       {% for f in h.datastore_dictionary(resource.id) %}
         <tr>
