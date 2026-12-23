@@ -70,8 +70,8 @@ def exclude_id_from_ds_dump(key, data, errors, context):
     resource_id = request.view_args['resource_id']
     # (canada fork only): open_canada_id support
     recomb_edit_using__id = False
-    if 'recombinant_published_resource_chromo' in h:
-        chromo = h.recombinant_published_resource_chromo(resource_id)
+    if 'get_recombinant_chromo_by_resource_id' in h:
+        chromo = h.get_recombinant_chromo_by_resource_id(resource_id)
         if chromo:
             recomb_edit_using__id = chromo.get('edit_using__id', False)
 
